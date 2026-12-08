@@ -40,7 +40,7 @@ const fromEnv: Record<CompanyKey, string> = {
   pec: process.env.COMPANY_PEC ?? "girolamo.agovino@ultracert.it",
   rea: process.env.COMPANY_REA ?? "MN-344769",
   phone: process.env.COMPANY_PHONE ?? "+39 346 183 0501",
-  whatsapp: process.env.COMPANY_WHATSAPP ?? "",
+  whatsapp: process.env.COMPANY_WHATSAPP ?? "393461830501",
   forfettario: process.env.COMPANY_FORFETTARIO ?? "1",
 };
 
@@ -84,7 +84,7 @@ export const whatsappUrl = (c: Pick<Company, "whatsapp">, text?: string) =>
 
 // Profili social mostrati nel footer.
 export const socials = [
-  { name: "Instagram", handle: "@pullosophy_tgc", url: "https://www.instagram.com/pullosophy_tgc/" },
+  { name: "Instagram", handle: "@pullosophy_tcg", url: "https://www.instagram.com/pullosophy_tcg/" },
   { name: "TikTok", handle: "@pullosophy", url: "https://www.tiktok.com/@pullosophy" },
 ];
 
