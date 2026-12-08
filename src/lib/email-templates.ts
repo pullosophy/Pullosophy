@@ -1,6 +1,6 @@
 // Testi delle email (IT/EN) e impaginazione minima compatibile con i client di posta.
 import type { Order, OrderItem } from "@prisma/client";
-import { company } from "@/lib/company";
+import { getCompany, type Company } from "@/lib/company";
 import { formatPrice } from "@/lib/format";
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://pullosophy.vercel.app";
@@ -75,11 +75,11 @@ export function orderNumber(id: string) {
 }
 
 // Nel piede solo i dati reali: i segnaposto "[da completare]" restano fuori dalle email.
-function footerLine() {
+function footerLine(company: Company) {
   return [company.brand, company.address, company.email].filter((v) => v && !v.startsWith("[")).join(" · ");
 }
 
-function layout(title: string, bodyHtml: string, t: (typeof texts)[Locale]) {
+function layout(title: string, bodyHtml: string, t: (typeof texts)[Locale], company: Company) {
   return `<!doctype html><html><body style="margin:0;background:#f4f4f4;font-family:Helvetica,Arial,sans-serif;color:#111">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#fff;border-radius:12px;overflow:hidden">
@@ -90,7 +90,7 @@ ${bodyHtml}
 <p style="margin:24px 0 0;font-size:14px;color:#555">${esc(t.questions)}</p>
 <p style="margin:16px 0 0"><a href="${SITE}" style="display:inline-block;background:#111;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">${esc(t.shop)}</a></p>
 </td></tr>
-<tr><td style="padding:16px 24px;background:#fafafa;font-size:12px;color:#777">${esc(footerLine())}</td></tr>
+<tr><td style="padding:16px 24px;background:#fafafa;font-size:12px;color:#777">${esc(footerLine(company))}</td></tr>
 </table></td></tr></table></body></html>`;
 }
 
@@ -145,17 +145,19 @@ ${addr ? `<p style="margin:16px 0 0;font-size:14px"><strong>${esc(t.shipTo)}:</s
   return { html, text };
 }
 
-export function orderConfirmationEmail(order: OrderWithItems) {
+export async function orderConfirmationEmail(order: OrderWithItems) {
+  const company = await getCompany();
   const t = texts[loc(order.locale)];
   const s = orderSummary(order, t);
   return {
     subject: t.confirmSubject(orderNumber(order.id)),
-    html: layout(t.confirmTitle, `<p style="margin:0 0 16px;font-size:15px">${esc(t.confirmIntro)}</p>${s.html}${trackLink(order, t)}`, t),
+    html: layout(t.confirmTitle, `<p style="margin:0 0 16px;font-size:15px">${esc(t.confirmIntro)}</p>${s.html}${trackLink(order, t)}`, t, company),
     text: `${t.confirmTitle}\n\n${t.confirmIntro}\n\n${s.text}\n\n${t.track}: ${trackUrl(order)}\n\n${t.questions}\n${SITE}`,
   };
 }
 
-export function orderShippedEmail(order: OrderWithItems) {
+export async function orderShippedEmail(order: OrderWithItems) {
+  const company = await getCompany();
   const t = texts[loc(order.locale)];
   const s = orderSummary(order, t);
   const tracking = order.trackingNumber
@@ -163,12 +165,13 @@ export function orderShippedEmail(order: OrderWithItems) {
     : "";
   return {
     subject: t.shippedSubject(orderNumber(order.id)),
-    html: layout(t.shippedTitle, `<p style="margin:0 0 16px;font-size:15px">${esc(t.shippedIntro)}</p>${tracking}${s.html}${trackLink(order, t)}`, t),
+    html: layout(t.shippedTitle, `<p style="margin:0 0 16px;font-size:15px">${esc(t.shippedIntro)}</p>${tracking}${s.html}${trackLink(order, t)}`, t, company),
     text: `${t.shippedTitle}\n\n${t.shippedIntro}\n${order.trackingNumber ? `${t.tracking}: ${order.trackingNumber}\n` : ""}\n${s.text}\n\n${t.track}: ${trackUrl(order)}\n\n${t.questions}\n${SITE}`,
   };
 }
 
-export function welcomeEmail(locale: string, code: string, percent: number, newReleases: boolean) {
+export async function welcomeEmail(locale: string, code: string, percent: number, newReleases: boolean) {
+  const company = await getCompany();
   const t = texts[loc(locale)];
   const news = newReleases ? `<p style="margin:16px 0 0;font-size:14px;color:#555">${esc(t.welcomeNews)}</p>` : "";
   return {
@@ -178,12 +181,14 @@ export function welcomeEmail(locale: string, code: string, percent: number, newR
       `<p style="margin:0 0 16px;font-size:15px">${esc(t.welcomeIntro(percent))}</p>
 <p style="margin:0;text-align:center;border:2px dashed #E3242B;border-radius:12px;padding:14px;font-size:28px;font-weight:800;letter-spacing:.15em;color:#E3242B">${esc(code)}</p>${news}`,
       t,
+      company,
     ),
     text: `${t.welcomeTitle}\n\n${t.welcomeIntro(percent)}\n\n${code}\n${newReleases ? `\n${t.welcomeNews}\n` : ""}\n${SITE}`,
   };
 }
 
-export function restockEmail(locale: string, listing: { title: string; priceCents: number }, url: string) {
+export async function restockEmail(locale: string, listing: { title: string; priceCents: number }, url: string) {
+  const company = await getCompany();
   const t = texts[loc(locale)];
   return {
     subject: t.restockSubject(listing.title),
@@ -194,6 +199,7 @@ export function restockEmail(locale: string, listing: { title: string; priceCent
 <p style="margin:0"><a href="${url}" style="display:inline-block;background:#E3242B;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:700">${esc(t.restockButton)}</a></p>
 <p style="margin:16px 0 0;font-size:13px;color:#777">${esc(t.restockNote)}</p>`,
       t,
+      company,
     ),
     text: `${t.restockTitle}\n\n${t.restockIntro(listing.title)}\n${formatPrice(listing.priceCents)}\n\n${url}\n\n${t.restockNote}`,
   };

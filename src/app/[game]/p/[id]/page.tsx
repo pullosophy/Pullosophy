@@ -12,7 +12,7 @@ import { SafeImage } from "@/components/safe-image";
 import { ListingCard } from "@/components/listing-card";
 import { Price, discountPercent } from "@/components/price";
 import { setName } from "@/lib/set-name";
-import { whatsappUrl } from "@/lib/company";
+import { getCompany, whatsappUrl } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +72,7 @@ export default async function ListingPage({ params }: Params) {
   });
   const stockLine =
     listing.stock <= 0 ? null : listing.stock === 1 ? t.product.lastOne : listing.stock <= 3 ? t.product.fewLeft.replace("{n}", String(listing.stock)) : t.product.inStock;
-  const wa = whatsappUrl(`${t.product.question} ${listing.title}`);
+  const wa = whatsappUrl(await getCompany(), `${t.product.question} ${listing.title}`);
 
   const images = listingImages(listing);
   // Dati strutturati per Google (prezzo e disponibilita' nei risultati di ricerca).

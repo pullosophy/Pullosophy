@@ -243,7 +243,7 @@ export async function resendShippingEmail(formData: FormData) {
 
 async function shippedEmailNotice(order: Parameters<typeof orderShippedEmail>[0]) {
   try {
-    const sent = await sendEmail({ to: order.email, ...orderShippedEmail(order) });
+    const sent = await sendEmail({ to: order.email, ...(await orderShippedEmail(order)) });
     return "skipped" in sent
       ? ". Email NON inviata: manca RESEND_API_KEY su Vercel (poi serve un Redeploy)"
       : `. Email di spedizione inviata a ${order.email}`;
@@ -251,6 +251,19 @@ async function shippedEmailNotice(order: Parameters<typeof orderShippedEmail>[0]
     console.error("[admin] email spedizione:", err);
     return `. Email NON inviata: ${(err as Error).message}`;
   }
+}
+
+// Dati aziendali (Admin → Dati aziendali): salvati nella tabella Setting, hanno la precedenza sulle variabili d'ambiente.
+export async function saveCompany(formData: FormData) {
+  await requireAdmin();
+  const { COMPANY_KEYS } = await import("@/lib/company");
+  const rows = COMPANY_KEYS.map((key) => ({
+    key,
+    value: key === "forfettario" ? (formData.get(key) === "on" ? "1" : "0") : String(formData.get(key) ?? "").trim(),
+  }));
+  await db.$transaction(rows.map((r) => db.setting.upsert({ where: { key: r.key }, create: r, update: { value: r.value } })));
+  revalidatePath("/", "layout");
+  redirect(`/admin/azienda?ok=${encodeURIComponent("Dati aziendali salvati: footer, pagine legali ed email aggiornati")}`);
 }
 
 // Zone di spedizione (Admin → Spedizioni): paesi come codici ISO separati da virgola, prezzi in euro.

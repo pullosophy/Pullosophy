@@ -1,16 +1,21 @@
 import Link from "next/link";
 import { LegalPage } from "@/components/legal-page";
-import { company } from "@/lib/company";
+import { getCompany } from "@/lib/company";
 
 export const metadata = { title: "Termini e condizioni di vendita", description: "Condizioni generali di vendita di Pullosophy: ordini, prezzi, pagamenti, spedizioni, recesso e garanzia." };
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const company = await getCompany();
   return (
     <LegalPage title="Termini di vendita" updated="24 ottobre 2026">
       <h2>1. Chi siamo</h2>
       <p>
-        Il sito è gestito da <strong>{company.legalName}</strong>, P. IVA {company.vat}, con sede in {company.address} (di seguito
-        &quot;Pullosophy&quot;). Contatti: <a href={`mailto:${company.email}`}>{company.email}</a>.
+        Il sito è gestito da <strong>{company.legalName}</strong>, P. IVA {company.vat}
+        {company.fiscalCode && company.fiscalCode !== company.vat ? `, C.F. ${company.fiscalCode}` : ""}
+        {company.rea ? `, REA ${company.rea}` : ""}, con sede in {company.address} (di seguito &quot;Pullosophy&quot;). Contatti:{" "}
+        <a href={`mailto:${company.email}`}>{company.email}</a>
+        {company.pec ? <>, PEC <a href={`mailto:${company.pec}`}>{company.pec}</a></> : null}
+        {company.phone ? `, tel. ${company.phone}` : ""}.
       </p>
 
       <h2>2. Prodotti</h2>
@@ -23,7 +28,11 @@ export default function TermsPage() {
 
       <h2>3. Prezzi e pagamenti</h2>
       <p>
-        I prezzi sono in euro e comprensivi di IVA ove applicabile. Le spese di spedizione sono indicate nella pagina{" "}
+        I prezzi sono in euro e sono prezzi finali
+        {company.forfettario
+          ? ", senza IVA esposta: operazione effettuata ai sensi dell'art. 1, commi 54-89, L. 190/2014 (regime forfettario), IVA non applicata"
+          : ", comprensivi di IVA ove applicabile"}
+        . Le spese di spedizione sono indicate nella pagina{" "}
         <Link href="/spedizioni">Spedizioni e resi</Link> e riepilogate prima del pagamento. Il pagamento avviene tramite Stripe (carte di
         credito e debito, Apple Pay, Google Pay); Pullosophy non memorizza i dati della carta.
       </p>

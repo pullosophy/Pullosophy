@@ -12,6 +12,7 @@ const links = [
   { href: "/admin/ordini", label: "Ordini" },
   { href: "/admin/spedizioni", label: "Spedizioni" },
   { href: "/admin/iscritti", label: "Iscritti" },
+  { href: "/admin/azienda", label: "Dati aziendali" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
 import { findOrder } from "@/app/actions/orders";
 import { orderNumber } from "@/lib/email-templates";
-import { company } from "@/lib/company";
+import { getCompany } from "@/lib/company";
 import { formatPrice } from "@/lib/format";
 import { getT } from "@/lib/i18n";
 
@@ -19,7 +19,7 @@ const stepIndex: Record<OrderStatus, number> = { PENDING: 0, PAID: 1, SHIPPED: 2
 
 // Pagina "Dov'e' il mio ordine": form GET (cosi' il link nelle email arriva gia' compilato).
 export default async function TrackPage({ searchParams }: { searchParams: Promise<{ n?: string; email?: string }> }) {
-  const [{ n = "", email = "" }, { locale, t }] = await Promise.all([searchParams, getT()]);
+  const [{ n = "", email = "" }, { locale, t }, company] = await Promise.all([searchParams, getT(), getCompany()]);
   const tp = t.trackPage;
   const searched = Boolean(n && email);
   const order = searched ? await findOrder(n, email) : null;

@@ -39,7 +39,7 @@ export async function notifyStockAlerts(listingId: string): Promise<{ sent: numb
   let skipped = false;
   for (const alert of listing.stockAlerts) {
     try {
-      const res = await sendEmail({ to: alert.email, ...restockEmail(alert.locale, listing, url) });
+      const res = await sendEmail({ to: alert.email, ...(await restockEmail(alert.locale, listing, url)) });
       if ("skipped" in res && res.skipped) {
         skipped = true;
         break; // manca RESEND_API_KEY: teniamo le richieste per quando sara' configurata

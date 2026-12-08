@@ -90,7 +90,7 @@ async function markPaid(orderId: string, session: Stripe.Checkout.Session) {
 async function sendConfirmation(orderId: string) {
   try {
     const order = await db.order.findUnique({ where: { id: orderId }, include: { items: true } });
-    if (order) await sendEmail({ to: order.email, ...orderConfirmationEmail(order) });
+    if (order) await sendEmail({ to: order.email, ...(await orderConfirmationEmail(order)) });
   } catch (err) {
     console.error("[webhook] email conferma ordine:", err);
   }

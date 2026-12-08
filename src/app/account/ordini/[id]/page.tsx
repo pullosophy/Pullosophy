@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { requireCustomer } from "@/app/actions/account";
 import { orderNumber } from "@/lib/email-templates";
 import { formatPrice } from "@/lib/format";
-import { company } from "@/lib/company";
+import { getCompany } from "@/lib/company";
 import { getT } from "@/lib/i18n";
 import { SafeImage } from "@/components/safe-image";
 
@@ -21,7 +21,7 @@ const stepIndex: Record<OrderStatus, number> = { PENDING: 0, PAID: 1, SHIPPED: 2
 
 // Dettaglio di un ordine del cliente: prodotti acquistati, stato, tracking, indirizzo.
 export default async function AccountOrderPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, { locale, t }, customer] = await Promise.all([params, getT(), requireCustomer()]);
+  const [{ id }, { locale, t }, customer, company] = await Promise.all([params, getT(), requireCustomer(), getCompany()]);
   const order = await db.order.findFirst({
     where: { id, customerId: customer.id },
     include: { items: { include: { listing: { include: { card: true, game: true } } } } },
