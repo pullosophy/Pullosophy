@@ -10,6 +10,7 @@ const links = [
   { href: "/admin/carico-rapido", label: "Carico rapido" },
   { href: "/admin/espansioni", label: "Espansioni" },
   { href: "/admin/ordini", label: "Ordini" },
+  { href: "/admin/spedizioni", label: "Spedizioni" },
   { href: "/admin/iscritti", label: "Iscritti" },
 ];
 
