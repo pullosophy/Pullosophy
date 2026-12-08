@@ -1,9 +1,10 @@
 import { LegalPage } from "@/components/legal-page";
-import { company } from "@/lib/company";
+import { getCompany } from "@/lib/company";
 
 export const metadata = { title: "Privacy", description: "Informativa sul trattamento dei dati personali di Pullosophy ai sensi del GDPR." };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const company = await getCompany();
   return (
     <LegalPage title="Privacy" updated="30 ottobre 2026">
       <h2>Titolare del trattamento</h2>

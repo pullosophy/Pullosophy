@@ -1,4 +1,4 @@
-import { company, whatsappUrl } from "@/lib/company";
+import { getCompany, whatsappUrl } from "@/lib/company";
 import { getT } from "@/lib/i18n";
 
 export async function generateMetadata() {
@@ -7,8 +7,9 @@ export async function generateMetadata() {
 }
 
 export default async function SellPage() {
-  const { t } = await getT();
+  const [{ t }, company] = await Promise.all([getT(), getCompany()]);
   const p = t.sellPage;
+  const wa = whatsappUrl(company, p.mailSubject);
   return (
     <article className="mx-auto max-w-3xl space-y-10">
       <header className="space-y-2">
@@ -34,9 +35,9 @@ export default async function SellPage() {
         >
           {p.ctaButton} {company.email}
         </a>
-        {whatsappUrl(p.mailSubject) && (
+        {wa && (
           <a
-            href={whatsappUrl(p.mailSubject)!}
+            href={wa}
             target="_blank"
             rel="noopener noreferrer"
             className="mt-5 ml-3 inline-block rounded-full border border-white/30 px-6 py-3 font-semibold hover:border-brand hover:text-brand"

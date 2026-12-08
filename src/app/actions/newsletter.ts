@@ -25,7 +25,7 @@ export async function subscribe(_prev: SubscribeState, formData: FormData): Prom
     // Il codice sconto esiste su Stripe; se Stripe non risponde l'iscrizione resta valida.
     await ensureWelcomeCode().catch((err) => console.error("[newsletter] Stripe promo code:", err));
     // Email con il codice: se fallisce, il codice e' comunque mostrato nel pop-up.
-    await sendEmail({ to: parsed.data, ...welcomeEmail(locale, WELCOME_CODE, WELCOME_PERCENT, newReleases) }).catch((err) =>
+    await sendEmail({ to: parsed.data, ...(await welcomeEmail(locale, WELCOME_CODE, WELCOME_PERCENT, newReleases)) }).catch((err) =>
       console.error("[newsletter] email benvenuto:", err),
     );
     return { ok: true, code: WELCOME_CODE };

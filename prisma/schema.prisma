@@ -236,3 +236,10 @@ model StockAlert {
   @@unique([email, listingId])
   @@index([listingId])
 }
+
+// Impostazioni modificabili dall'admin (es. dati aziendali), chiave/valore. Hanno la precedenza sulle variabili d'ambiente.
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

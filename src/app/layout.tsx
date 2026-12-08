@@ -1,5 +1,5 @@
 import { Analytics } from "@vercel/analytics/next";
-import { companyDataReady, whatsappUrl, company, previewMode, socials } from "@/lib/company";
+import { getCompany, whatsappUrl, previewMode, socials } from "@/lib/company";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Bebas_Neue, Inter } from "next/font/google";
@@ -28,7 +28,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [count, { locale, t }, customer] = await Promise.all([cartCount(), getT(), getCustomer()]);
+  const [count, { locale, t }, customer, company] = await Promise.all([cartCount(), getT(), getCustomer(), getCompany()]);
+  const wa = whatsappUrl(company);
   const nav = [
     { href: "/pokemon?tipo=single", label: t.nav.singles },
     { href: "/pokemon?tipo=sealed", label: t.nav.sealed },
@@ -141,8 +142,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <Link href="/vendi" className="block hover:text-brand">{t.footer.sell}</Link>
               <Link href="/chi-siamo" className="block hover:text-brand">{t.footer.about}</Link>
               <a href={`mailto:${company.email}`} className="block hover:text-brand">{company.email}</a>
-              {whatsappUrl() && (
-                <a href={whatsappUrl()!} target="_blank" rel="noopener noreferrer" className="block hover:text-brand">
+              {wa && (
+                <a href={wa} target="_blank" rel="noopener noreferrer" className="block hover:text-brand">
                   {t.footer.whatsapp}
                 </a>
               )}
@@ -152,7 +153,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <Link href="/termini" className="block hover:text-brand">{t.footer.terms}</Link>
               <Link href="/privacy" className="block hover:text-brand">{t.footer.privacy}</Link>
               <Link href="/cookie" className="block hover:text-brand">{t.footer.cookie}</Link>
-              {companyDataReady && <p className="pt-2 text-xs text-white/50">{company.legalName} · P. IVA {company.vat}</p>}
+              {company.ready && (
+                <p className="pt-2 text-xs text-white/50">
+                  {company.legalName} · P. IVA {company.vat}
+                  {company.fiscalCode && company.fiscalCode !== company.vat ? ` · C.F. ${company.fiscalCode}` : ""}
+                  {company.rea ? ` · REA ${company.rea}` : ""}
+                  <br />
+                  {company.address}
+                  {company.pec ? ` · PEC ${company.pec}` : ""}
+                </p>
+              )}
             </div>
           </div>
           <p className="border-t border-white/10 py-4 text-center text-xs text-white/40">
