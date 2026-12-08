@@ -16,6 +16,7 @@ const it = {
   // Layout
   topbar: "Spedizioni in tutta Europa · Gratis in Italia sopra 100 €",
   previewBanner: "Anteprima: negozio in apertura, i pagamenti non sono ancora attivi.",
+  notFound: { title: "Pagina non trovata", text: "Il link è sbagliato o il prodotto non è più in catalogo.", home: "Torna alla home", catalog: "Vai al catalogo" },
   nav: { singles: "Singole", sealed: "Sigillati", graded: "Gradate", comingSoon: "In arrivo", cart: "Carrello", search: "Cerca una carta…", login: "Accedi", account: "Il mio account" },
   footer: {
     shop: "Negozio",
@@ -398,6 +399,7 @@ export type Dictionary = typeof it;
 const en: Dictionary = {
   topbar: "Shipping across Europe · Free in Italy over €100",
   previewBanner: "Preview: the shop is opening soon, payments are not active yet.",
+  notFound: { title: "Page not found", text: "The link is wrong or the product is no longer in the catalog.", home: "Back to home", catalog: "Go to the catalog" },
   nav: { singles: "Singles", sealed: "Sealed", graded: "Graded", comingSoon: "Coming soon", cart: "Cart", search: "Search a card…", login: "Sign in", account: "My account" },
   footer: {
     shop: "Shop",
