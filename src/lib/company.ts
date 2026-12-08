@@ -29,17 +29,19 @@ const PLACEHOLDER = {
   address: "[da completare: via e numero civico], Mantova (MN), Italia",
 };
 
+// Dati dell'impresa dal Registro Imprese (dicembre 2026): valgono finche' l'admin non li cambia da "Dati aziendali"
+// o non vengono impostate le variabili COMPANY_*. Sono dati pubblici, gli stessi mostrati nel footer.
 const fromEnv: Record<CompanyKey, string> = {
-  legalName: process.env.COMPANY_LEGAL_NAME ?? "",
-  vat: process.env.COMPANY_VAT ?? "",
+  legalName: process.env.COMPANY_LEGAL_NAME ?? "Agovino Girolamo",
+  vat: process.env.COMPANY_VAT ?? "02802560207",
   fiscalCode: process.env.COMPANY_FISCAL_CODE ?? "",
-  address: process.env.COMPANY_ADDRESS ?? "",
-  email: process.env.COMPANY_EMAIL ?? "",
-  pec: process.env.COMPANY_PEC ?? "",
-  rea: process.env.COMPANY_REA ?? "",
-  phone: process.env.COMPANY_PHONE ?? "",
+  address: process.env.COMPANY_ADDRESS ?? "Via Martiri della Libertà 28, 46010 Curtatone (MN), Italia",
+  email: process.env.COMPANY_EMAIL ?? "pullosophy.tcg@gmail.com",
+  pec: process.env.COMPANY_PEC ?? "girolamo.agovino@ultracert.it",
+  rea: process.env.COMPANY_REA ?? "MN-344769",
+  phone: process.env.COMPANY_PHONE ?? "+39 346 183 0501",
   whatsapp: process.env.COMPANY_WHATSAPP ?? "",
-  forfettario: process.env.COMPANY_FORFETTARIO ?? "",
+  forfettario: process.env.COMPANY_FORFETTARIO ?? "1",
 };
 
 function build(values: Partial<Record<CompanyKey, string>>): Company {
