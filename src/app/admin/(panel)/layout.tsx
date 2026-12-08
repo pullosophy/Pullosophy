@@ -7,6 +7,7 @@ export const metadata = { title: "Admin", robots: { index: false } };
 const links = [
   { href: "/admin", label: "Riepilogo" },
   { href: "/admin/prodotti", label: "Prodotti" },
+  { href: "/admin/carico-rapido", label: "Carico rapido" },
   { href: "/admin/espansioni", label: "Espansioni" },
   { href: "/admin/ordini", label: "Ordini" },
   { href: "/admin/iscritti", label: "Iscritti" },
