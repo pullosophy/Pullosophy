@@ -17,6 +17,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
         <Link href="/admin/prodotti/nuovo" className="rounded bg-foreground text-background px-4 py-2 text-sm font-medium">
           + Nuovo prodotto
         </Link>
+        <Link href="/admin/carico-rapido" className="rounded border border-black/20 px-4 py-2 text-sm font-medium">
+          ⚡ Carico rapido
+        </Link>
       </div>
       {ok && (
         <p className={`rounded px-3 py-2 text-sm ${ok.includes("NON") ? "bg-red-600/15" : "bg-green-600/15"}`}>{ok}</p>

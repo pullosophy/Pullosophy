@@ -25,9 +25,14 @@ export default async function AdminHome() {
           </Link>
         ))}
       </div>
-      <Link href="/admin/prodotti/nuovo" className="inline-block rounded bg-foreground text-background px-5 py-2 font-medium">
-        + Nuovo prodotto
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <Link href="/admin/carico-rapido" className="inline-block rounded bg-brand px-5 py-2 font-medium text-white">
+          ⚡ Carico rapido (tante carte insieme)
+        </Link>
+        <Link href="/admin/prodotti/nuovo" className="inline-block rounded bg-foreground text-background px-5 py-2 font-medium">
+          + Nuovo prodotto
+        </Link>
+      </div>
     </div>
   );
 }
