@@ -252,3 +252,37 @@ async function shippedEmailNotice(order: Parameters<typeof orderShippedEmail>[0]
     return `. Email NON inviata: ${(err as Error).message}`;
   }
 }
+
+// Zone di spedizione (Admin → Spedizioni): paesi come codici ISO separati da virgola, prezzi in euro.
+const zoneSchema = z.object({
+  id: optional(z.string()),
+  name: z.string().trim().min(1, "Nome obbligatorio"),
+  countries: z
+    .string()
+    .transform((s) => [...new Set(s.toUpperCase().split(/[\s,;]+/).filter((c) => /^[A-Z]{2}$/.test(c)))])
+    .refine((a) => a.length > 0, "Indica almeno un Paese (codice a 2 lettere, es. IT)"),
+  base: z.coerce.number().min(0),
+  freeOver: optional(z.coerce.number().positive()),
+});
+
+export async function saveShippingZone(formData: FormData) {
+  await requireAdmin();
+  const parsed = zoneSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) redirect(`/admin/spedizioni?ok=${encodeURIComponent("Errore: " + parsed.error.issues.map((i) => i.message).join(" · "))}`);
+  const v = parsed.data;
+  const data = { name: v.name, countries: v.countries, baseCents: Math.round(v.base * 100), freeOverCents: v.freeOver ? Math.round(v.freeOver * 100) : null };
+  if (v.id) await db.shippingZone.update({ where: { id: v.id }, data });
+  else await db.shippingZone.create({ data });
+  revalidatePath("/spedizioni");
+  revalidatePath("/carrello");
+  redirect(`/admin/spedizioni?ok=${encodeURIComponent(`Zona "${v.name}" salvata`)}`);
+}
+
+export async function deleteShippingZone(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  if (id) await db.shippingZone.delete({ where: { id } });
+  revalidatePath("/spedizioni");
+  revalidatePath("/carrello");
+  redirect(`/admin/spedizioni?ok=${encodeURIComponent("Zona eliminata")}`);
+}

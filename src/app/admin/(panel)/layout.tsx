@@ -9,6 +9,7 @@ const links = [
   { href: "/admin/prodotti", label: "Prodotti" },
   { href: "/admin/espansioni", label: "Espansioni" },
   { href: "/admin/ordini", label: "Ordini" },
+  { href: "/admin/spedizioni", label: "Spedizioni" },
   { href: "/admin/iscritti", label: "Iscritti" },
 ];
 
