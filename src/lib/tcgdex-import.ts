@@ -1,6 +1,7 @@
 // Import di espansioni, carte e prezzi Cardmarket da TCGdex (https://tcgdex.dev): gratuita, senza chiave.
 import type { PrismaClient } from "@prisma/client";
 import { fallbackImages } from "./fallback-images";
+import { cardmarketGuidePrice, type CmPrice } from "./cardmarket-guide";
 
 const API = process.env.TCGDEX_API ?? "https://api.tcgdex.net/v2/en";
 // Stessa API in italiano: stessi id, nomi tradotti (non tutte le espansioni sono tradotte).
@@ -15,17 +16,10 @@ type SetDetail = SetResume & { releaseDate?: string; serie?: { id: string; name:
 type CardDetail = CardResume & {
   rarity?: string;
   category?: string;
-  pricing?: {
-    cardmarket?: {
-      updated?: string;
-      avg?: number;
-      low?: number;
-      trend?: number;
-      "avg-holo"?: number;
-      "low-holo"?: number;
-      "trend-holo"?: number;
-    } | null;
-  } | null;
+  thirdParty?: { cardmarket?: number } | null;
+  // Le espansioni nuove hanno l'id Cardmarket nelle varianti, non sulla carta.
+  variants_detailed?: { thirdParty?: { cardmarket?: number } | null; pricing?: { cardmarket?: CmPrice | null } | null }[] | null;
+  pricing?: { cardmarket?: CmPrice | null } | null;
 };
 
 const cents = (v?: number | null) => (typeof v === "number" && v > 0 ? Math.round(v * 100) : null);
@@ -283,6 +277,33 @@ export async function importPokemonSets(db: PrismaClient, opts: ImportOptions = 
   return { total: remote.length, created, linked, merged, removed, partial: stopped, remaining: toCreate.length - created };
 }
 
+// Prezzo Cardmarket: quello che da' TCGdex, altrimenti quello di una variante, altrimenti lo cerchiamo noi
+// nel listino pubblico di Cardmarket con l'id del prodotto.
+async function cardmarketPrice(card: CardDetail): Promise<CmPrice | null> {
+  const has = (p?: CmPrice | null) => !!p && !!(p.trend || p["trend-holo"] || p.avg || p["avg-holo"]);
+  if (has(card.pricing?.cardmarket)) return card.pricing!.cardmarket!;
+  const variants = card.variants_detailed ?? [];
+  const fromVariant = variants.find((v) => has(v.pricing?.cardmarket))?.pricing?.cardmarket;
+  if (fromVariant) return fromVariant;
+  const ids = [card.thirdParty?.cardmarket, ...variants.map((v) => v.thirdParty?.cardmarket)].filter(
+    (id): id is number => typeof id === "number",
+  );
+  for (const id of ids) {
+    const p = await cardmarketGuidePrice(id);
+    if (has(p)) return p;
+  }
+  return null;
+}
+
+async function exists(url: string) {
+  try {
+    const res = await fetch(url, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(5_000) });
+    return res.ok && (res.headers.get("content-type") ?? "image").startsWith("image");
+  } catch {
+    return true; // nel dubbio teniamo l'immagine di TCGdex
+  }
+}
+
 // Carte di un'espansione con prezzi Cardmarket. Si ferma entro il tempo massimo e riprende al clic successivo.
 export async function importPokemonCards(db: PrismaClient, setId: string, opts: ImportOptions = {}) {
   const deadline = opts.deadline ?? Date.now() + TIME_BUDGET_MS;
@@ -301,8 +322,14 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
     },
   });
 
+  // Saltiamo solo le carte aggiornate da poco che hanno gia' immagine e prezzo: quelle incomplete si riprovano sempre.
   const fresh = await db.card.findMany({
-    where: { setId: set.id, syncedAt: { gt: new Date(Date.now() - FRESH_MS) } },
+    where: {
+      setId: set.id,
+      syncedAt: { gt: new Date(Date.now() - FRESH_MS) },
+      imageSmall: { not: null },
+      cmTrendCents: { not: null },
+    },
     select: { number: true },
   });
   const skip = new Set(fresh.map((c) => c.number));
@@ -310,7 +337,10 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
   let imported = 0;
   let stopped = false;
   // Espansioni appena uscite: TCGdex puo' non avere ancora le immagini. Le prendiamo da pokemontcg.io.
-  const backup = todo.some((c) => !c.image)
+  // Anche quando TCGdex da' un link all'immagine, per le espansioni dell'ultimo anno controlliamo che esista davvero.
+  const released = detail.releaseDate ? new Date(detail.releaseDate).getTime() : 0;
+  const recent = released > Date.now() - 365 * 24 * 60 * 60 * 1000;
+  const backup = todo.some((c) => !c.image) || recent
     ? await fallbackImages({ name: detail.name, releaseDate: detail.releaseDate, total: detail.cardCount?.total }, detail.cards)
     : new Map<string, { small: string; large: string }>();
 
@@ -320,8 +350,9 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
       return;
     }
     const card = await get<CardDetail>(`/cards/${encodeURIComponent(c.id)}`);
-    const cm = card.pricing?.cardmarket ?? null;
-    const image = card.image ?? c.image;
+    const cm = await cardmarketPrice(card);
+    let image = card.image ?? c.image;
+    if (image && recent && backup.has(c.localId) && !(await exists(`${image}/low.webp`))) image = undefined;
     const fields = {
       name: card.name,
       rarity: card.rarity && card.rarity !== "None" ? card.rarity : null,
@@ -331,9 +362,9 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
         : backup.has(c.localId)
           ? { imageSmall: backup.get(c.localId)!.small, imageLarge: backup.get(c.localId)!.large }
           : {}),
-      cmTrendCents: cents(cm?.trend ?? cm?.["trend-holo"]),
-      cmAvgCents: cents(cm?.avg ?? cm?.["avg-holo"]),
-      cmLowCents: cents(cm?.low ?? cm?.["low-holo"]),
+      cmTrendCents: cents(cm?.trend || cm?.["trend-holo"]),
+      cmAvgCents: cents(cm?.avg || cm?.["avg-holo"]),
+      cmLowCents: cents(cm?.low || cm?.["low-holo"]),
       cmUpdatedAt: cm?.updated ? new Date(cm.updated) : null,
       syncedAt: new Date(),
     };
@@ -346,5 +377,9 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
     imported++;
   });
 
-  return { setName: set.name, imported, skipped: skip.size, total: detail.cards.length, partial: stopped };
+  const [noImage, noPrice] = await Promise.all([
+    db.card.count({ where: { setId: set.id, imageSmall: null } }),
+    db.card.count({ where: { setId: set.id, cmTrendCents: null } }),
+  ]);
+  return { setName: set.name, imported, skipped: skip.size, total: detail.cards.length, partial: stopped, noImage, noPrice };
 }
