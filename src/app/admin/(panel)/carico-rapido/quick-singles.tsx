@@ -13,6 +13,7 @@ type Card = {
   imageSmall: string | null;
   cmTrendCents: number | null;
   cmLowCents: number | null;
+  cmUrl: string | null;
   listings: { stock: number; condition: string | null; language: string; priceCents: number }[];
 };
 
@@ -22,6 +23,14 @@ const eur = (c: number) => (c / 100).toLocaleString("it-IT", { style: "currency"
 const cell = "w-20 rounded border border-black/20 px-2 py-1 text-sm";
 
 // Prezzo suggerito: riferimento Cardmarket + ricarico, arrotondato ai 5 centesimi (minimo 0,10 €).
+// Link alla carta su Cardmarket (ricerca per nome e numero), per controllare a mano i prezzi dei venditori.
+function cardmarketLink(c: Card) {
+  return (
+    c.cmUrl ??
+    `https://www.cardmarket.com/it/Pokemon/Products/Search?searchString=${encodeURIComponent(`${c.name} ${c.number}`)}`
+  );
+}
+
 function suggested(cm: number | null, markupPct: number) {
   if (!cm) return "";
   const cents = Math.max(10, Math.round((cm * (1 + markupPct / 100)) / 5) * 5);
@@ -162,6 +171,15 @@ export function QuickSingles({ setName, cards }: { setName: string; cards: Card[
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {c.cmTrendCents ? eur(c.cmTrendCents) : <span className="opacity-40">n.d.</span>}
                     {c.cmLowCents ? <span className="block text-xs opacity-50">min {eur(c.cmLowCents)}</span> : null}
+                    <a
+                      href={cardmarketLink(c)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block text-xs text-brand underline"
+                      title="Apri la carta su Cardmarket per controllare i prezzi dei venditori"
+                    >
+                      Cardmarket ↗
+                    </a>
                   </td>
                   <td className="px-3 py-1.5 text-xs">
                     {stock > 0 ? (

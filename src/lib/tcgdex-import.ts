@@ -1,5 +1,6 @@
 // Import di espansioni, carte e prezzi Cardmarket da TCGdex (https://tcgdex.dev): gratuita, senza chiave.
 import type { PrismaClient } from "@prisma/client";
+import { fallbackImages } from "./fallback-images";
 
 const API = process.env.TCGDEX_API ?? "https://api.tcgdex.net/v2/en";
 // Stessa API in italiano: stessi id, nomi tradotti (non tutte le espansioni sono tradotte).
@@ -308,6 +309,10 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
   const todo = detail.cards.filter((c) => !skip.has(c.localId));
   let imported = 0;
   let stopped = false;
+  // Espansioni appena uscite: TCGdex puo' non avere ancora le immagini. Le prendiamo da pokemontcg.io.
+  const backup = todo.some((c) => !c.image)
+    ? await fallbackImages({ name: detail.name, releaseDate: detail.releaseDate, total: detail.cardCount?.total }, detail.cards)
+    : new Map<string, { small: string; large: string }>();
 
   await parallel(todo, async (c) => {
     if (stopped || Date.now() > deadline) {
@@ -321,7 +326,11 @@ export async function importPokemonCards(db: PrismaClient, setId: string, opts: 
       name: card.name,
       rarity: card.rarity && card.rarity !== "None" ? card.rarity : null,
       supertype: card.category ?? null,
-      ...(image ? { imageSmall: `${image}/low.webp`, imageLarge: `${image}/high.webp` } : {}),
+      ...(image
+        ? { imageSmall: `${image}/low.webp`, imageLarge: `${image}/high.webp` }
+        : backup.has(c.localId)
+          ? { imageSmall: backup.get(c.localId)!.small, imageLarge: backup.get(c.localId)!.large }
+          : {}),
       cmTrendCents: cents(cm?.trend ?? cm?.["trend-holo"]),
       cmAvgCents: cents(cm?.avg ?? cm?.["avg-holo"]),
       cmLowCents: cents(cm?.low ?? cm?.["low-holo"]),

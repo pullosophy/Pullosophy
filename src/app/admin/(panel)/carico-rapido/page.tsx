@@ -34,6 +34,7 @@ export default async function QuickLoadPage({ searchParams }: { searchParams: Pr
           imageSmall: true,
           cmTrendCents: true,
           cmLowCents: true,
+          cmUrl: true,
           listings: { where: { kind: "SINGLE" }, select: { stock: true, condition: true, language: true, priceCents: true } },
         },
         orderBy: { number: "asc" },
