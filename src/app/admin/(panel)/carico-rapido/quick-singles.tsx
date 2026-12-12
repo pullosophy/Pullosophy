@@ -44,6 +44,7 @@ export function QuickSingles({ setName, cards }: { setName: string; cards: Card[
   const [language, setLanguage] = useState("it");
   const [defaultCondition, setDefaultCondition] = useState("NEAR_MINT");
   const [publish, setPublish] = useState(true);
+  const [replace, setReplace] = useState(false);
   const [result, setResult] = useState<BulkResult | null>(null);
   const [rows, setRows] = useState<Record<string, Row>>({});
 
@@ -84,7 +85,7 @@ export function QuickSingles({ setName, cards }: { setName: string; cards: Card[
   const submit = () =>
     start(async () => {
       setResult(null);
-      const r = await bulkSingles({ rows: selected, publish });
+      const r = await bulkSingles({ rows: selected, publish, replace });
       setResult(r);
       if (!r.error) {
         setRows({});
@@ -128,6 +129,10 @@ export function QuickSingles({ setName, cards }: { setName: string; cards: Card[
         <label className="flex items-center gap-2 pb-2">
           <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
           Metti subito online (altrimenti restano bozze)
+        </label>
+        <label className="flex items-center gap-2 pb-2" title="Utile per correggere: la quantita' che scrivi sostituisce quella in magazzino">
+          <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+          Sostituisci la quantità (non sommarla a quella già in vendita)
         </label>
       </div>
 
