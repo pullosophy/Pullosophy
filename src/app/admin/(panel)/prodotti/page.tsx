@@ -12,13 +12,16 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
   });
   return (
     <div className="space-y-5">
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-bold">Prodotti</h1>
         <Link href="/admin/prodotti/nuovo" className="rounded bg-foreground text-background px-4 py-2 text-sm font-medium">
           + Nuovo prodotto
         </Link>
         <Link href="/admin/carico-rapido" className="rounded border border-black/20 px-4 py-2 text-sm font-medium">
           ⚡ Carico rapido
+        </Link>
+        <Link href="/admin/prodotti/foto-sigillati" className="rounded border border-black/20 px-4 py-2 text-sm font-medium">
+          📷 Foto sigillati
         </Link>
         <Link href="/admin/prodotti/doppioni" className="rounded border border-black/20 px-4 py-2 text-sm font-medium">
           Doppioni e quantità

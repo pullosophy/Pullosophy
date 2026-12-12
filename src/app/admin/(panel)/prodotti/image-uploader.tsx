@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { OfficialPicker } from "./official-picker";
 
 // Riduce la foto lato client (max 1600px, JPEG) così dal telefono si carica in fretta.
 async function shrink(file: File): Promise<Blob> {
@@ -16,7 +17,9 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 // `suggested`: foto già caricate su un prodotto uguale (es. stesso ETB in un'altra lingua), riusabili con un tap.
-export function ImageUploader({ initial, suggested = [] }: { initial: string; suggested?: string[] }) {
+// `official`: per i sigillati, parametri per cercare la foto ufficiale (setId, titolo, tipo).
+export function ImageUploader({ initial, suggested = [], official = null }: { initial: string; suggested?: string[]; official?: string | null }) {
+  const [showOfficial, setShowOfficial] = useState(false);
   const [urls, setUrls] = useState(initial.split(/\s+/).filter(Boolean));
   const missing = suggested.filter((u) => !urls.includes(u));
   const [busy, setBusy] = useState(0);
@@ -73,7 +76,7 @@ export function ImageUploader({ initial, suggested = [] }: { initial: string; su
           {urls.map((u, i) => (
             <li key={u} className="relative w-24">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={u} alt="" className="aspect-[3/4] w-24 rounded border border-black/10 object-cover" />
+              <img src={u} alt="" className="aspect-[3/4] w-24 rounded border border-black/10 bg-white object-contain" />
               <div className="mt-1 flex justify-between text-xs">
                 <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="disabled:opacity-30">←</button>
                 <button type="button" onClick={() => setUrls(urls.filter((_, k) => k !== i))} className="text-red-600">Elimina</button>
@@ -84,6 +87,15 @@ export function ImageUploader({ initial, suggested = [] }: { initial: string; su
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
+        {official && (
+          <button
+            type="button"
+            onClick={() => setShowOfficial((v) => !v)}
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white"
+          >
+            {showOfficial ? "Chiudi foto ufficiali" : "Cerca foto ufficiale"}
+          </button>
+        )}
         <label className="cursor-pointer rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-white">
           {busy ? `Caricamento (${busy})…` : "Scatta o scegli foto"}
           <input ref={input} type="file" accept="image/*" multiple className="hidden" onChange={(e) => upload(e.target.files)} disabled={busy > 0} />
@@ -99,6 +111,23 @@ export function ImageUploader({ initial, suggested = [] }: { initial: string; su
           Aggiungi da link
         </button>
       </div>
+      {official && showOfficial && (
+        <OfficialPicker
+          query={official}
+          onChoose={async (c) => {
+            const r = await fetch("/admin/foto-ufficiali", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ productId: c.productId }),
+            });
+            const data = (await r.json()) as { url?: string; error?: string };
+            if (!r.ok || !data.url) return data.error ?? "Salvataggio non riuscito";
+            setUrls((u) => [data.url!, ...u]);
+            setShowOfficial(false);
+            return null;
+          }}
+        />
+      )}
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
