@@ -39,11 +39,13 @@ const sealedRow = z.object({
 
 export type BulkResult = { created: number; updated: number; error?: string };
 
-export async function bulkSingles(input: { rows: unknown[]; publish: boolean }): Promise<BulkResult> {
+export async function bulkSingles(input: { rows: unknown[]; publish: boolean; replace?: boolean }): Promise<BulkResult> {
   await requireAdmin();
   const parsed = z.object({ rows: z.array(singleRow).min(1).max(300), publish: z.boolean() }).safeParse(input);
   if (!parsed.success) return { created: 0, updated: 0, error: "Controlla le righe: quantita' e prezzo devono essere numeri validi." };
   const { rows, publish } = parsed.data;
+  // replace: la quantita' scritta diventa quella in magazzino invece di sommarsi a quella che c'era.
+  const replace = input.replace === true;
 
   const cards = await db.card.findMany({
     where: { id: { in: rows.map((r) => r.cardId) } },
@@ -65,7 +67,7 @@ export async function bulkSingles(input: { rows: unknown[]; publish: boolean }):
       if (dup) {
         await tx.listing.update({
           where: { id: dup.id },
-          data: { stock: { increment: r.qty }, priceCents: r.priceCents, published: publish || undefined },
+          data: { stock: replace ? r.qty : { increment: r.qty }, priceCents: r.priceCents, published: publish || undefined },
         });
         updated++;
       } else {
