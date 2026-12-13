@@ -174,3 +174,79 @@ export async function storeOfficialImage(productId: number): Promise<string> {
   });
   return blob.url;
 }
+
+// ---- Catalogo ufficiale dei sigillati di un'espansione (per il Carico rapido) ----
+
+export type OfficialSealed = { productId: number; name: string; thumb: string; title: string; sealedType: string };
+
+// Tipo di sigillato dal nome inglese.
+export function sealedTypeOf(name: string): string {
+  const n = name.toLowerCase();
+  if (/elite trainer box/.test(n)) return "ELITE_TRAINER_BOX";
+  if (/build (&|and) battle/.test(n)) return "BUILD_BATTLE";
+  if (/booster bundle/.test(n)) return "BUNDLE";
+  if (/blister/.test(n)) return "BLISTER";
+  if (/\btins?\b/.test(n)) return "TIN";
+  if (/booster box|booster display/.test(n)) return "BOOSTER_BOX";
+  if (/booster pack|\bpack$/.test(n)) return "BOOSTER_PACK";
+  if (/collection|ex box|premium/.test(n)) return "COLLECTION_BOX";
+  return "OTHER";
+}
+
+// Titolo italiano proposto: "30th Celebration Ditto Premium Collection" → "Collezione Premium Ditto Celebrazione 30°".
+export function italianTitle(name: string, setName: string, setNameIt: string | null): string {
+  let rest = name.replace(/^pok[eé]mon /i, "").replace(/\((international|retail) version\)/i, "").trim();
+  const setRe = new RegExp(`^${setName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:?\\s*`, "i");
+  rest = rest.replace(setRe, "").replace(/\[([^\]]+)\]?/g, "$1").replace(/\s[-:]\s|:\s/g, " ").replace(/\s+/g, " ").trim();
+  const rules: Array<[RegExp, string]> = [
+    [/^Classic Collection Pack$/i, "Busta Classic Collection"],
+    [/^(.*?)\s*ex Box\s*(.*)$/i, "Collezione $1 ex $2"],
+    [/^(.*?)\s*Ultra-Premium Collection\s*(.*)$/i, "Collezione Ultra Premium $1 $2"],
+    [/^(.*?)\s*Super-Premium Collection\s*(.*)$/i, "Collezione Super Premium $1 $2"],
+    [/^(.*?)\s*Premium Figure Collection\s*(.*)$/i, "Collezione Premium con Statuina $1 $2"],
+    [/^(.*?)\s*Premium Poster Collection\s*(.*)$/i, "Collezione Premium Poster $1 $2"],
+    [/^(.*?)\s*Premium Collection\s*(.*)$/i, "Collezione Premium $1 $2"],
+    [/^(.*?)\s*Figure Collection\s*(.*)$/i, "Collezione con Statuina $1 $2"],
+    [/^(.*?)\s*Poster Collection\s*(.*)$/i, "Collezione Poster $1 $2"],
+    [/^(.*?)\s*Binder Collection\s*(.*)$/i, "Collezione con Raccoglitore $1 $2"],
+    [/^(.*?)\s*Tech Sticker Collection\s*(.*)$/i, "Collezione Adesivi $1 $2"],
+    [/^(.*?)\s*Pin Collection\s*(.*)$/i, "Collezione Spille $1 $2"],
+    [/^(.*?)\s*Special Collection\s*(.*)$/i, "Collezione Speciale $1 $2"],
+    [/^(.*?)\s*Collection\s*(.*)$/i, "Collezione $1 $2"],
+    [/^(.*?)\s*Mini Tin Display\s*(.*)$/i, "Espositore Mini Tin $1 $2"],
+    [/^(.*?)\s*Mini Tin\s*(.*)$/i, "Mini Tin $1 $2"],
+    [/^(.*?)\s*ex Tin\s*(.*)$/i, "Tin $1 $2"],
+    [/^(.*?)\s*Battle Deck\s*(.*)$/i, "Mazzo Lotte $1 $2"],
+    [/^(.*?)\s*Sleeved Booster Pack\s*(.*)$/i, "Busta $1 $2"],
+    [/^(.*?)\s*Booster Pack\s*(.*)$/i, "Busta $1 $2"],
+    [/^(.*?)\s*2-Pack Blister\s*(.*)$/i, "Blister 2 buste $1 $2"],
+    [/^(.*?)\s*3[- ]Pack Blisters?\s*(.*)$/i, "Blister 3 buste $1 $2"],
+    [/^(.*?)\s*Single Pack Blister\s*(.*)$/i, "Blister 1 busta $1 $2"],
+    [/^(.*?)\s*Premium Checklane Blister\s*(.*)$/i, "Blister Premium $1 $2"],
+  ];
+  for (const [re, to] of rules) {
+    if (re.test(rest)) {
+      rest = rest.replace(re, to);
+      break;
+    }
+  }
+  return `${rest.replace(/\s+/g, " ").trim()} ${setNameIt ?? setName}`.replace(/\s+/g, " ").trim();
+}
+
+// Tutti i sigillati ufficiali dell'espansione (escluse le esclusive Pokémon Center USA, casse e codici online).
+export async function officialSealedForSet(set: { gameSlug: string; name: string; nameIt: string | null; releaseDate: Date | null }): Promise<OfficialSealed[]> {
+  const all = await groups(set.gameSlug);
+  const picked = matchGroups(all, { name: set.name, releaseDate: set.releaseDate });
+  const lists = await Promise.all(picked.map((g) => products(set.gameSlug, g.groupId)));
+  const seen = new Set<number>();
+  return lists
+    .flat()
+    .filter((p) => isSealedProduct(p) && !/pokemon center|fun pack/i.test(p.name) && !seen.has(p.productId) && seen.add(p.productId))
+    .map((p) => ({
+      productId: p.productId,
+      name: p.name,
+      thumb: imageUrl(p.productId, "thumb"),
+      title: italianTitle(p.name, set.name, set.nameIt),
+      sealedType: sealedTypeOf(p.name),
+    }));
+}
