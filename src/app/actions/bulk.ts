@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ADMIN_COOKIE, adminToken } from "@/lib/admin-auth";
+import { storeOfficialImage } from "@/lib/official-images";
 
 async function requireAdmin() {
   const token = await adminToken();
@@ -35,9 +36,10 @@ const sealedRow = z.object({
   qty: z.number().int().min(1).max(9999),
   priceCents: z.number().int().min(1),
   images: z.array(z.string().url()).default([]),
+  officialId: z.number().int().positive().optional(), // prodotto del catalogo ufficiale: la sua foto viene aggiunta
 });
 
-export type BulkResult = { created: number; updated: number; error?: string };
+export type BulkResult = { created: number; updated: number; photos?: number; error?: string };
 
 export async function bulkSingles(input: { rows: unknown[]; publish: boolean; replace?: boolean }): Promise<BulkResult> {
   await requireAdmin();
@@ -105,11 +107,12 @@ export async function bulkSealed(input: { rows: unknown[]; publish: boolean }): 
   const byId = new Map(sets.map((s) => [s.id, s]));
   const existing = await db.listing.findMany({
     where: { kind: "SEALED", setId: { in: rows.map((r) => r.setId) } },
-    select: { id: true, setId: true, sealedType: true, title: true, language: true },
+    select: { id: true, setId: true, sealedType: true, title: true, language: true, images: true },
   });
 
   let created = 0;
   let updated = 0;
+  const needPhoto: Array<{ id: string; officialId: number }> = [];
   await db.$transaction(async (tx) => {
     for (const r of rows) {
       const set = byId.get(r.setId);
@@ -122,9 +125,10 @@ export async function bulkSealed(input: { rows: unknown[]; publish: boolean }): 
           where: { id: dup.id },
           data: { stock: { increment: r.qty }, priceCents: r.priceCents, published: publish || undefined },
         });
+        if (r.officialId && dup.images.length === 0) needPhoto.push({ id: dup.id, officialId: r.officialId });
         updated++;
       } else {
-        await tx.listing.create({
+        const l = await tx.listing.create({
           data: {
             kind: "SEALED",
             gameId: set.gameId,
@@ -138,11 +142,24 @@ export async function bulkSealed(input: { rows: unknown[]; publish: boolean }): 
             published: publish,
           },
         });
+        if (r.officialId && r.images.length === 0) needPhoto.push({ id: l.id, officialId: r.officialId });
         created++;
       }
     }
   });
+  // Foto ufficiali (fuori dalla transazione: scaricarle richiede qualche secondo). Se una non arriva, il prodotto resta
+  // comunque in vendita e la foto si può aggiungere da "Foto sigillati".
+  let photos = 0;
+  for (const p of needPhoto) {
+    try {
+      const url = await storeOfficialImage(p.officialId);
+      await db.listing.update({ where: { id: p.id }, data: { images: [url] } });
+      photos++;
+    } catch {
+      /* resta senza foto */
+    }
+  }
   revalidatePath("/admin/prodotti");
   revalidatePath("/");
-  return { created, updated };
+  return { created, updated, photos };
 }
