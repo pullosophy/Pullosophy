@@ -61,7 +61,8 @@ export async function importCards(formData: FormData) {
     const done = r.imported + r.skipped;
     message = r.partial
       ? `${r.setName}: ${done} carte su ${r.total} aggiornate, premi di nuovo "Aggiorna carte" per continuare`
-      : `${r.setName}: ${r.total} carte aggiornate con i prezzi Cardmarket`;
+      : `${r.setName}: ${r.total} carte aggiornate con i prezzi Cardmarket` +
+        (r.noImage || r.noPrice ? ` (ancora ${r.noImage} senza immagine e ${r.noPrice} senza prezzo)` : "");
   } catch (err) {
     message = `Errore: ${(err as Error).message}`;
   }
