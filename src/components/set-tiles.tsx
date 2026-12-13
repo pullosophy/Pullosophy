@@ -17,21 +17,28 @@ type SetTile = {
 // Riquadri "Sfoglia per espansione" in home: solo il logo ufficiale su sfondo neutro, nome e numero di prodotti sotto.
 // Un'espansione senza logo (o con il segnaposto "retro carta" di TCGdex) non viene mostrata: niente riquadri di solo testo.
 // I loghi mancanti si aggiungono da Admin → Espansioni → "Carica logo".
+// Con showAll (pagina "Carte singole") ogni espansione resta cliccabile: senza logo il riquadro mostra il nome scritto grande.
 export function SetTiles({
   sets,
   locale,
   productsLabel,
   header,
+  tipo,
+  showAll = false,
 }: {
   sets: SetTile[];
   locale: Locale;
   productsLabel: string;
-  header: React.ReactNode;
+  header?: React.ReactNode;
+  tipo?: string;
+  showAll?: boolean;
 }) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
-  const visible = sets.filter((s) => s.logoUrl && !hidden.has(s.slug));
+  const noLogo = (s: SetTile) => !s.logoUrl || hidden.has(s.slug);
+  const visible = showAll ? sets : sets.filter((s) => !noLogo(s));
   // Con meno di due loghi utilizzabili sparisce tutta la sezione, titolo compreso.
-  if (visible.length < 2) return null;
+  if (!showAll && visible.length < 2) return null;
+  if (visible.length === 0) return null;
   return (
     <section className="space-y-6">
       {header}
@@ -39,19 +46,27 @@ export function SetTiles({
         {visible.map((s) => (
           <Link
             key={s.slug}
-            href={`/${s.game.slug}?set=${encodeURIComponent(s.slug)}`}
+            href={`/${s.game.slug}?${tipo ? `tipo=${tipo}&` : ""}set=${encodeURIComponent(s.slug)}`}
             className="group flex flex-col rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-foreground hover:shadow-lg"
           >
             <div className="grid h-24 place-items-center rounded-xl bg-muted px-3">
-              <Logo
-                src={s.logoUrl!}
-                onFail={() => setHidden((h) => new Set(h).add(s.slug))}
-              />
+              {noLogo(s) ? (
+                <span className="line-clamp-2 text-center font-display text-2xl leading-none text-black/70 transition group-hover:text-brand">
+                  {setName(s, locale)}
+                </span>
+              ) : (
+                <Logo
+                  src={s.logoUrl!}
+                  onFail={() => setHidden((h) => new Set(h).add(s.slug))}
+                />
+              )}
             </div>
-            <p className="mt-3 text-sm font-semibold leading-tight">
-              {setName(s, locale)}
-            </p>
-            <p className="text-xs text-black/50">
+            {!noLogo(s) && (
+              <p className="mt-3 text-sm font-semibold leading-tight">
+                {setName(s, locale)}
+              </p>
+            )}
+            <p className={`text-xs text-black/50 ${noLogo(s) ? "mt-3" : ""}`}>
               {s._count.listings} {productsLabel}
             </p>
           </Link>

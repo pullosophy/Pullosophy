@@ -8,6 +8,8 @@ import { setName } from "@/lib/set-name";
 import { FilterForm } from "@/components/filter-form";
 import { conditionLabels } from "@/lib/labels";
 import { getT } from "@/lib/i18n";
+import { SetTiles } from "@/components/set-tiles";
+import { compareCardNumbers } from "@/lib/card-number";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +19,9 @@ const kinds: Record<string, { kind: ListingKind; label: "singles" | "sealed" | "
   graded: { kind: "GRADED", label: "graded" },
 };
 
-const sorts: Record<"recenti" | "prezzo-asc" | "prezzo-desc", Prisma.ListingOrderByWithRelationInput> = {
+// "numero" (ordine del raccoglitore) si applica dopo la query, perche' i numeri delle carte sono testo ("4/102", "TG01").
+const sorts: Record<"numero" | "recenti" | "prezzo-asc" | "prezzo-desc", Prisma.ListingOrderByWithRelationInput> = {
+  numero: { createdAt: "desc" },
   recenti: { createdAt: "desc" },
   "prezzo-asc": { priceCents: "asc" },
   "prezzo-desc": { priceCents: "desc" },
@@ -33,6 +37,7 @@ type Search = {
   max?: string;
   ordina?: string;
   q?: string;
+  vista?: string;
 };
 
 const euroToCents = (v?: string) => {
@@ -41,10 +46,12 @@ const euroToCents = (v?: string) => {
 };
 
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }): Promise<Metadata> {
-  const [{ game: slug }, { tipo }, { t }] = await Promise.all([params, searchParams, getT()]);
+  const [{ game: slug }, { tipo, set }, { locale, t }] = await Promise.all([params, searchParams, getT()]);
   const game = await db.game.findUnique({ where: { slug } });
   if (!game) return {};
-  const label = tipo && kinds[tipo] ? `${t.nav[kinds[tipo].label]} ${game.name}` : `${t.catalog.cards} ${game.name}`;
+  const cardSet = set ? await db.cardSet.findUnique({ where: { gameId_slug: { gameId: game.id, slug: set } } }) : null;
+  const base = tipo && kinds[tipo] ? `${t.nav[kinds[tipo].label]} ${game.name}` : `${t.catalog.cards} ${game.name}`;
+  const label = cardSet ? `${setName(cardSet, locale)} · ${base}` : base;
   return {
     title: label,
     description: `${label}: ${t.catalog.metaDescription}`,
@@ -54,9 +61,13 @@ export async function generateMetadata({ params, searchParams }: { params: Promi
 export default async function GamePage({ params, searchParams }: { params: Promise<{ game: string }>; searchParams: Promise<Search> }) {
   const [{ game: slug }, sp, { locale, t }] = await Promise.all([params, searchParams, getT()]);
   const { tipo, set, lingua, cond, q } = sp;
-  const ordina: SortKey = sp.ordina && sp.ordina in sorts ? (sp.ordina as SortKey) : "recenti";
+  // Dentro un'espansione l'ordine naturale e' quello del numero di carta; altrove i piu' recenti.
+  const ordina: SortKey =
+    sp.ordina && sp.ordina in sorts && (set || sp.ordina !== "numero") ? (sp.ordina as SortKey) : set ? "numero" : "recenti";
   const min = euroToCents(sp.min);
   const max = euroToCents(sp.max);
+  // "Singole" senza filtri: prima si sceglie l'espansione (niente carte di set diversi tutte mescolate).
+  const setIndex = tipo === "single" && !set && !q && !lingua && !cond && !sp.min && !sp.max && sp.vista !== "tutte";
 
   const game = await db.game.findUnique({ where: { slug } });
   if (!game || !game.active) notFound();
@@ -79,8 +90,10 @@ export default async function GamePage({ params, searchParams }: { params: Promi
       : undefined,
   };
 
-  const [listings, total, sets, languages, soldOut] = await Promise.all([
-    db.listing.findMany({ where, include: { card: true, set: true, game: true }, orderBy: sorts[ordina], take: 60 }),
+  const [found, total, sets, languages, soldOut, singleSets] = await Promise.all([
+    setIndex
+      ? Promise.resolve([] as never[])
+      : db.listing.findMany({ where, include: { card: true, set: true, game: true }, orderBy: sorts[ordina], take: set ? 1000 : 60 }),
     db.listing.count({ where }),
     // Solo le espansioni e le lingue che hanno prodotti in vendita.
     db.cardSet.findMany({
@@ -91,12 +104,48 @@ export default async function GamePage({ params, searchParams }: { params: Promi
     db.listing.findMany({ where: base, distinct: ["language"], select: { language: true } }),
     // Esauriti di recente: restano visibili (chi li cerca puo' chiedere l'avviso di ritorno) ma in fondo, senza filtri.
     db.listing.findMany({
-      where: { ...where, stock: 0, releaseDate: null },
+      where: setIndex ? { id: "" } : { ...where, stock: 0, releaseDate: null },
       include: { card: true, set: true, game: true },
       orderBy: { updatedAt: "desc" },
       take: 8,
     }),
+    // Indice delle singole: espansioni con almeno una singola disponibile e quante ne hanno.
+    setIndex
+      ? db.cardSet.findMany({
+          where: { gameId: game.id, listings: { some: { ...base, kind: "SINGLE" } } },
+          select: {
+            slug: true,
+            name: true,
+            nameIt: true,
+            series: true,
+            logoUrl: true,
+            releaseDate: true,
+            game: { select: { slug: true } },
+            _count: { select: { listings: { where: { ...base, kind: "SINGLE" } } } },
+          },
+          orderBy: [{ releaseDate: "desc" }, { name: "asc" }],
+        })
+      : Promise.resolve([]),
   ]);
+  // Ordine del raccoglitore: prima i prodotti senza numero (sigillati), poi le carte per numero, a parita' il prezzo piu' alto.
+  const listings =
+    ordina === "numero"
+      ? [...found].sort(
+          (a, b) =>
+            Number(!!a.card) - Number(!!b.card) ||
+            compareCardNumbers(a.card?.number, b.card?.number) ||
+            b.priceCents - a.priceCents,
+        )
+      : found;
+  // Espansioni raggruppate per serie (es. "Scarlatto e Violetto"), la serie piu' recente in alto.
+  const seriesGroups: { name: string | null; sets: (typeof singleSets)[number][] }[] = [];
+  for (const s of singleSets) {
+    const g = seriesGroups.find((x) => x.name === (s.series ?? null));
+    if (g) g.sets.push(s);
+    else seriesGroups.push({ name: s.series ?? null, sets: [s] });
+  }
+  seriesGroups.sort((a, b) => Number(a.name === null) - Number(b.name === null));
+  const currentSet = set ? sets.find((s) => s.slug === set) : undefined;
 
   const query = (patch: Partial<Search>) => {
     const p = new URLSearchParams();
@@ -112,6 +161,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
     sp.min && { label: `${t.catalog.from} ${sp.min} €`, href: query({ min: undefined }) },
     sp.max && { label: `${t.catalog.upTo} ${sp.max} €`, href: query({ max: undefined }) },
     q && { label: `“${q}”`, href: query({ q: undefined }) },
+    tipo === "single" && sp.vista === "tutte" && !set && { label: t.catalog.allSingles.replace(" →", ""), href: query({ vista: undefined }) },
   ].filter((c): c is { label: string; href: string } => !!c);
 
   const pill = (active: boolean) =>
@@ -128,6 +178,16 @@ export default async function GamePage({ params, searchParams }: { params: Promi
           {game.name}
           {tipo && kinds[tipo] && <span className="text-black/30"> · {t.nav[kinds[tipo].label]}</span>}
         </h1>
+        {currentSet && (
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-1">
+            <h2 className="font-display text-3xl text-brand">{setName(currentSet, locale)}</h2>
+            {tipo === "single" && (
+              <Link href={query({ set: undefined, ordina: undefined })} className="text-sm font-semibold hover:text-brand">
+                {t.catalog.backToSets}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +241,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
               <input name="max" inputMode="decimal" defaultValue={sp.max} placeholder={t.catalog.max} className={field} />
             </div>
             <select name="ordina" defaultValue={ordina} className={field}>
-              {(Object.keys(sorts) as SortKey[]).map((k) => (
+              {(Object.keys(sorts) as SortKey[]).filter((k) => set || k !== "numero").map((k) => (
                 <option key={k} value={k}>{t.catalog.sorts[k]}</option>
               ))}
             </select>
@@ -203,7 +263,38 @@ export default async function GamePage({ params, searchParams }: { params: Promi
         )}
       </div>
 
-      {listings.length === 0 ? (
+      {setIndex ? (
+        singleSets.length === 0 ? (
+          <p className="rounded-2xl bg-muted p-10 text-center text-black/60">{t.catalog.noSingles}</p>
+        ) : (
+          <div className="space-y-10">
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="font-display text-5xl">{t.catalog.bySetTitle}</h2>
+                <p className="text-black/60">{t.catalog.bySetText}</p>
+              </div>
+              <Link href={query({ vista: "tutte" })} className="text-sm font-semibold hover:text-brand">
+                {t.catalog.allSingles}
+              </Link>
+            </div>
+            {seriesGroups.map((g) => (
+              <SetTiles
+                key={g.name ?? "-"}
+                sets={g.sets}
+                locale={locale}
+                productsLabel={t.catalog.products}
+                tipo="single"
+                showAll
+                header={
+                  seriesGroups.length > 1 && (
+                    <h3 className="border-b border-line pb-2 font-display text-3xl">{g.name ?? t.catalog.otherSets}</h3>
+                  )
+                }
+              />
+            ))}
+          </div>
+        )
+      ) : listings.length === 0 ? (
         <p className="rounded-2xl bg-muted p-10 text-center text-black/60">{t.catalog.empty}</p>
       ) : (
         <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
