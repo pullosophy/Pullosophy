@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { bulkSealed, type BulkResult } from "@/app/actions/bulk";
 import { languageLabels } from "@/lib/labels";
@@ -126,6 +127,11 @@ export function QuickSealed({ setId, setName, templates, existing }: { setId: st
           <span className={`rounded px-3 py-1 text-sm ${result.error ? "bg-red-600/15" : "bg-green-600/15"}`}>
             {result.error ?? `Fatto: ${result.created} nuovi prodotti, ${result.updated} aggiornati.`}
           </span>
+        )}
+        {result && !result.error && (
+          <Link href="/admin/prodotti/foto-sigillati" className="text-sm font-medium text-brand underline">
+            📷 Aggiungi le foto ufficiali
+          </Link>
         )}
       </div>
     </div>

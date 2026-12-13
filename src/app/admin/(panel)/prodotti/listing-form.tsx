@@ -225,7 +225,7 @@ export function ListingForm({ games, sets, initial }: { games: Option[]; sets: O
           </select>
           {sealedPick?.image && <SafeImage src={sealedPick.image} alt="" shape="logo" className="mt-2 h-16 object-contain" />}
           <span className="mt-1 block text-xs opacity-60">
-            Carica le foto del prodotto qui sotto: senza, nel negozio si vede il logo dell&apos;espansione. Le foto caricate
+            Aggiungi la foto qui sotto (“Cerca foto ufficiale” o una tua foto): senza, nel negozio si vede il logo dell&apos;espansione. Le foto caricate
             una volta vengono riproposte quando crei lo stesso prodotto (altra lingua, ristock).
           </span>
         </label>
@@ -292,7 +292,15 @@ export function ListingForm({ games, sets, initial }: { games: Option[]; sets: O
         </span>
       </label>
 
-      <ImageUploader initial={initial.images} suggested={kind === "SEALED" ? (sealedPick?.images ?? []) : []} />
+      <ImageUploader
+        initial={initial.images}
+        suggested={kind === "SEALED" ? (sealedPick?.images ?? []) : []}
+        official={
+          kind === "SEALED" && setId && title
+            ? new URLSearchParams({ setId, title, sealedType }).toString()
+            : null
+        }
+      />
 
       <label className="flex items-center gap-2">
         <input type="checkbox" name="published" defaultChecked={initial.published} />
