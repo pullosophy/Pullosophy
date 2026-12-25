@@ -18,6 +18,13 @@ export async function GET(req: Request) {
 
   const started = Date.now();
   const log: Record<string, unknown> = {};
+  // Privacy: le conversazioni con l'assistente IA ferme da piu' di 12 mesi si cancellano.
+  try {
+    const old = await db.conversation.deleteMany({ where: { updatedAt: { lt: new Date(started - 365 * 24 * 3600_000) } } });
+    log.chatDeleted = old.count;
+  } catch (err) {
+    log.chatDeleted = { error: (err as Error).message };
+  }
   try {
     log.sets = await importPokemonSets(db, { deadline: started + SETS_MS });
   } catch (err) {

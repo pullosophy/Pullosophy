@@ -12,6 +12,7 @@ const links = [
   { href: "/admin/ordini", label: "Ordini" },
   { href: "/admin/spedizioni", label: "Spedizioni" },
   { href: "/admin/iscritti", label: "Iscritti" },
+  { href: "/admin/assistente", label: "Assistente IA" },
   { href: "/admin/azienda", label: "Dati aziendali" },
 ];
 

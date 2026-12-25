@@ -6,7 +6,7 @@ export const metadata = { title: "Privacy", description: "Informativa sul tratta
 export default async function PrivacyPage() {
   const company = await getCompany();
   return (
-    <LegalPage title="Privacy" updated="30 ottobre 2026">
+    <LegalPage title="Privacy" updated="25 dicembre 2026">
       <h2>Titolare del trattamento</h2>
       <p>
         {company.legalName}, {company.address}, email <a href={`mailto:${company.email}`}>{company.email}</a>.
@@ -37,6 +37,13 @@ export default async function PrivacyPage() {
           <strong>Carrello</strong>: il contenuto del carrello è salvato in un cookie tecnico sul tuo dispositivo, non su nostri server.
         </li>
         <li>
+          <strong>Assistente virtuale</strong> (chat del sito e WhatsApp): i messaggi che scrivi all&apos;assistente e le sue risposte vengono
+          salvati per rispondere, seguire la richiesta e migliorare il servizio; su WhatsApp anche il numero e il nome del profilo. Le risposte
+          sono generate da un&apos;intelligenza artificiale (Claude di Anthropic), che riceve il testo della conversazione solo per produrre la
+          risposta. Non scrivere in chat dati di pagamento o password. Conserviamo le conversazioni per 12 mesi; puoi chiederne la
+          cancellazione in qualsiasi momento.
+        </li>
+        <li>
           <strong>Log tecnici</strong> (indirizzo IP, browser): generati dall&apos;hosting Vercel per sicurezza e funzionamento del sito,
           conservati per breve periodo.
         </li>
@@ -44,8 +51,8 @@ export default async function PrivacyPage() {
 
       <h2>Con chi condividiamo i dati</h2>
       <p>
-        Solo con i fornitori necessari al servizio: Stripe (pagamenti), Vercel (hosting), Supabase (database, server in Unione Europea) e
-        il corriere incaricato della consegna. Non vendiamo i dati a terzi e non facciamo profilazione pubblicitaria.
+        Solo con i fornitori necessari al servizio: Stripe (pagamenti), Vercel (hosting), Supabase (database, server in Unione Europea),
+        Anthropic (risposte dell&apos;assistente virtuale), Meta (se ci scrivi su WhatsApp) e il corriere incaricato della consegna. Non vendiamo i dati a terzi e non facciamo profilazione pubblicitaria.
       </p>
 
       <h2>I tuoi diritti</h2>

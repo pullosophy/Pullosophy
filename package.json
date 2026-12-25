@@ -14,6 +14,7 @@
     "vercel-build": "prisma migrate deploy && prisma db seed && next build"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@prisma/client": "^6.19.3",
     "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.8.2",
