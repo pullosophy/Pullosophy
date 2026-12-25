@@ -9,6 +9,8 @@ import { getT } from "@/lib/i18n";
 import { getCustomer } from "@/lib/customer-auth";
 import { LanguageSwitch } from "@/components/language-switch";
 import { WelcomePopup } from "@/components/welcome-popup";
+import { ChatWidget } from "@/components/chat-widget";
+import { assistantConfigured, getAssistantSettings } from "@/lib/assistant/settings";
 import { TopStrip, SocialIcon } from "@/components/top-strip";
 import { WELCOME_PERCENT } from "@/lib/welcome";
 import "./globals.css";
@@ -28,7 +30,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [count, { locale, t }, customer, company] = await Promise.all([cartCount(), getT(), getCustomer(), getCompany()]);
+  const [count, { locale, t }, customer, company, assistant] = await Promise.all([cartCount(), getT(), getCustomer(), getCompany(), getAssistantSettings()]);
+  const chatOn = assistantConfigured() && assistant.siteEnabled;
   const wa = whatsappUrl(company);
   const nav = [
     { href: "/pokemon?tipo=single", label: t.nav.singles },
@@ -102,6 +105,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </header>
         <main className="flex-1 mx-auto w-full max-w-6xl px-4 py-8">{children}</main>
         <WelcomePopup labels={t.welcome} percent={WELCOME_PERCENT} />
+        {chatOn && <ChatWidget labels={t.assistant} contactUrl={wa} />}
         <footer className="mt-16 bg-foreground text-white">
           <div className="mx-auto max-w-6xl px-4 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-3">

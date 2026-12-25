@@ -243,3 +243,41 @@ model Setting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+// Assistente IA (chat sul sito e WhatsApp): una conversazione per visitatore o per numero WhatsApp.
+enum ChatChannel {
+  SITE
+  WHATSAPP
+}
+
+model Conversation {
+  id          String        @id @default(cuid())
+  channel     ChatChannel
+  externalId  String? // WhatsApp: numero del cliente (wa_id)
+  customerId  String? // cliente registrato che ha scritto dal sito
+  contactName String? // WhatsApp: nome del profilo
+  ipHash      String? // sito: hash dell'IP, solo per limitare gli abusi
+  locale      String        @default("it")
+  pausedUntil DateTime? // l'IA tace fino a questa data (risponde una persona)
+  messages    ChatMessage[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([channel, externalId])
+  @@index([updatedAt])
+  @@index([ipHash, createdAt])
+}
+
+// Solo il testo dei messaggi (cliente, IA o titolare): le ricerche fatte dall'IA durante una risposta non si salvano.
+model ChatMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant" | "owner"
+  text           String
+  externalId     String?      @unique // WhatsApp: id del messaggio, per non rispondere due volte
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@index([role, createdAt])
+}
